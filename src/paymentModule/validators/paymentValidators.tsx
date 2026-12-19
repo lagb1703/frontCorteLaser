@@ -60,11 +60,22 @@ export const wompiTokenizerSchema = z.object({
 
 export type WompiTokenizerType = z.infer<typeof wompiTokenizerSchema>;
 
+export const bendSelectionSchema = z.object({
+  part: z.number().int().min(0),
+  bendLineIndex: z.number().int().min(0),
+  occurrence: z.number().int().min(0),
+  angle: z.number().min(-180, "El ángulo debe estar entre -180 y 180 grados").max(180, "El ángulo debe estar entre -180 y 180 grados"),
+});
+
+export type BendSelection = z.infer<typeof bendSelectionSchema>;
+
 export const ReferenceTypeSchema = z.object({
   materialId: z.union([z.string(), z.number()]),
   thicknessId: z.union([z.string(), z.number()]),
   fileId: z.union([z.string(), z.number()]),
   amount: z.number().min(1, "La cantidad mínima es 1"),
+  // Los dobleces elegidos en el visor: se cobran y viajan con el pago hasta el CRM.
+  bends: z.array(bendSelectionSchema).optional(),
 });
 
 export type ReferenceType = z.infer<typeof ReferenceTypeSchema>;

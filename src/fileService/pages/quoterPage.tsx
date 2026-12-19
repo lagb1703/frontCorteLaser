@@ -9,14 +9,18 @@ import Quoter from "../components/quoter";
 import Resume from "../components/resume";
 import Render3D from "../components/render3d";
 import BendControls from "../components/bendControls";
-import type { BendJoint } from "../utils/bendJoints";
+import { toBendSelections, type BendJoint } from "../utils/bendJoints";
 import {
   useGetMaterials,
   useGetThicknessByMaterialId,
 } from "@/materialModule/hooks";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import PaymentDialog from "@/paymentModule/components/paymentDialog";
+import { useDebouncedValue } from "@/utilities/hooks";
+import { toast } from "sonner";
+
+const BEND_QUOTE_DELAY_MS = 400;
 
 export default function QuoterPage() {
   const [isPaymentOpen, setIsPaymentOpen] = useState(false);
@@ -32,12 +36,28 @@ export default function QuoterPage() {
     amount,
     setAmount,
   } = useQuoter();
-  const { data: priceData, refetch } = useGetPrice(
-    fileId!,
-    materialId,
-    thicknessId,
-    amount,
+  // Los dobleces que el visor muestra, con la misma identidad que el GLB trae.
+  const bends = useMemo(
+    () => toBendSelections(bendJoints, bendControls.values),
+    [bendJoints, bendControls.values],
   );
+  // Se espera a que el usuario deje de mover el ángulo antes de cotizar.
+  const quotedBends = useDebouncedValue(bends, BEND_QUOTE_DELAY_MS);
+  const {
+    data: priceData,
+    error: quoteError,
+    isFetching,
+    isPlaceholderData,
+    refetch,
+  } = useGetPrice(fileId!, materialId, thicknessId, amount, quotedBends);
+  const bendsChanged = useMemo(
+    () => JSON.stringify(bends) !== JSON.stringify(quotedBends),
+    [bends, quotedBends],
+  );
+  // Mientras haya una cotización pendiente no se puede pagar con un precio viejo.
+  const quotePending = isFetching || isPlaceholderData || bendsChanged;
+  const hasSelection =
+    materialId != null && thicknessId != null && amount != null && amount > 0;
   const { data: materials } = useGetMaterials();
   const { data: thicknesses } = useGetThicknessByMaterialId(materialId);
   useEffect(() => {
@@ -53,7 +73,12 @@ export default function QuoterPage() {
       return;
     }
     refetch();
-  }, [materialId, thicknessId, amount, refetch, thicknesses, setThicknessId]);
+  }, [materialId, thicknessId, amount, quotedBends, refetch, thicknesses, setThicknessId]);
+  useEffect(() => {
+    if (quoteError) {
+      toast.error(quoteError.message);
+    }
+  }, [quoteError]);
 
   return (
     <div className="h-full flex flex-col">
@@ -86,7 +111,7 @@ export default function QuoterPage() {
         amount={amount}
         setAmount={setAmount}
       />
-      {priceData && (
+      {priceData && hasSelection && (
         <Resume
           materialId={materialId!}
           thicknessId={thicknessId!}
@@ -96,18 +121,21 @@ export default function QuoterPage() {
           price={priceData.price}
           area={priceData.area}
           perimeter={priceData.perimeter}
+          folds={priceData.folds}
+          foldDegrees={priceData.foldDegrees}
+          foldLength={priceData.foldLength}
         />
       )}
       <div className="w-full flex justify-center p-4">
         <Button
           className="basis-full md:basis-auto lg:basis-[32%] lg:py-6 m-4"
           onClick={() => setIsPaymentOpen(true)}
-          disabled={!priceData}
+          disabled={!priceData || !hasSelection || quotePending}
         >
-          Pagar
+          {quotePending ? "Cotizando..." : "Pagar"}
         </Button>
       </div>
-      {priceData && (
+      {priceData && hasSelection && (
         <PaymentDialog
           items={[
             {
@@ -115,6 +143,7 @@ export default function QuoterPage() {
               thicknessId: thicknessId!,
               fileId: fileId!,
               amount: amount!,
+              bends,
             },
           ]}
           isOpen={isPaymentOpen}

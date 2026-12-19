@@ -33,6 +33,18 @@ export interface BendControlValue {
   angle: number;
 }
 
+/**
+ * Un doblez tal como el backend lo espera en `/file/quote` y en los items de
+ * `/payment`: la identidad que el GLB entrega en sus `extras` y el ángulo con
+ * signo (arriba positivo, abajo negativo), igual que se ve en el visor.
+ */
+export interface BendSelection {
+  part: number;
+  bendLineIndex: number;
+  occurrence: number;
+  angle: number;
+}
+
 export function createDefaultBendValue(): BendControlValue {
   return { direction: "up", angle: 0 };
 }
@@ -72,6 +84,29 @@ export function toSignedDegrees(value: BendControlValue): number {
     ? Math.min(180, Math.max(0, value.angle))
     : 0;
   return value.direction === "down" && angle > 0 ? -angle : angle;
+}
+
+/**
+ * Traduce los controles del visor a la lista que viaja al backend. Los dobleces
+ * en 0° se omiten: no se cobran ni se guardan, igual que hace el servidor.
+ */
+export function toBendSelections(
+  joints: readonly BendJoint[],
+  values: Record<string, BendControlValue>,
+): BendSelection[] {
+  const selections: BendSelection[] = [];
+  joints.forEach((joint) => {
+    const value = values[joint.key] ?? createDefaultBendValue();
+    const angle = toSignedDegrees(value);
+    if (angle === 0) return;
+    selections.push({
+      part: joint.metadata.part,
+      bendLineIndex: joint.metadata.bendLineIndex,
+      occurrence: joint.metadata.occurrence,
+      angle,
+    });
+  });
+  return selections;
 }
 
 const BEND_AXIS = new THREE.Vector3(1, 0, 0);

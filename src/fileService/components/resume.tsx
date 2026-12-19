@@ -19,9 +19,12 @@ interface props {
     price: number;
     area?: number | null;
     perimeter?: number | null;
+    folds?: number | null;
+    foldDegrees?: number | null;
+    foldLength?: number | null;
 }
 
-export default function Resume({ materialId, thicknessId, materials, thicknesses, amount, price, area, perimeter }: props) {
+export default function Resume({ materialId, thicknessId, materials, thicknesses, amount, price, area, perimeter, folds, foldDegrees, foldLength }: props) {
     const material = useMemo(
         () => materials.find((mat) => String(mat.materialId) === String(materialId)),
         [materials, materialId]
@@ -74,6 +77,22 @@ export default function Resume({ materialId, thicknessId, materials, thicknesses
                             <Badge variant="secondary">{perimeter != null ? fmt(perimeter) : "No especificado"}</Badge>
                         </div>
                     </div>
+                    {folds != null && (
+                        <div className="sm:col-span-2">
+                            <p className="text-sm text-muted-foreground">Dobleces</p>
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <Badge variant="secondary">
+                                    {folds} {folds === 1 ? "doblez" : "dobleces"}
+                                </Badge>
+                                <Badge variant="secondary">
+                                    {foldDegrees != null ? `${fmt(foldDegrees)}°` : "0°"}
+                                </Badge>
+                                <Badge variant="secondary">
+                                    {foldLength != null ? `${fmt(foldLength)} m` : "0 m"}
+                                </Badge>
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 <div className="mt-4 flex items-center justify-between">

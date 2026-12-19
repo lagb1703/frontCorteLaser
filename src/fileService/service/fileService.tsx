@@ -1,6 +1,7 @@
 import { FetchWapper } from "@/utilities/fecth";
 import { type FileDb } from "../validators/fileValidator";
 import { type PriceResponse } from "../validators/priceValidator";
+import { type BendSelection } from "../utils/bendJoints";
 
 export class FileService {
   private fetchWrapper: FetchWapper;
@@ -78,20 +79,29 @@ export class FileService {
     }
     return await result.blob();
   }
-  public async getPrice(
+  public async quote(
     id: string | number,
-    mateiralId: string | number,
+    materialId: string | number,
     thicknessId: string | number,
     amount: number,
+    bends: BendSelection[] = [],
   ): Promise<PriceResponse> {
-    const result = await this.fetchWrapper.send(
-      `/file/price?id=${id}&materialId=${mateiralId}&thicknessId=${thicknessId}&amount=${amount}`,
-      {
-        method: "GET",
-      },
-    );
+    const result = await this.fetchWrapper.send(`/file/quote`, {
+      method: "POST",
+      body: JSON.stringify({ id, materialId, thicknessId, amount, bends }),
+      headers: { "Content-Type": "application/json" },
+    });
     if (result.status !== 200) {
-      throw new Error("Error al obtener el precio del archivo");
+      let detail = "Error al obtener el precio del archivo";
+      try {
+        const errorData = await result.json();
+        if (typeof errorData?.detail === "string" && errorData.detail) {
+          detail = errorData.detail;
+        }
+      } catch {
+        // la respuesta no trae JSON con detalle; se conserva el mensaje genérico
+      }
+      throw new Error(detail);
     }
     return await result.json();
   }

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyBendRotation,
   findBendJoints,
+  toBendSelections,
   toSignedDegrees,
   type BendNodeMetadata,
 } from "./bendJoints";
@@ -11,13 +12,14 @@ function metadata(
   nodeId: string,
   bendLineIndex: number,
   occurrence: number,
+  part = 0,
 ): BendNodeMetadata {
   return {
     type: "bend-node",
     role: "son",
     nodeId,
     parentId: "father",
-    part: 0,
+    part,
     bendLineIndex,
     occurrence,
     start: [0, 0, 0.005],
@@ -26,10 +28,15 @@ function metadata(
   };
 }
 
-function son(nodeId: string, bendLineIndex: number, occurrence: number) {
+function son(
+  nodeId: string,
+  bendLineIndex: number,
+  occurrence: number,
+  part = 0,
+) {
   const node = new THREE.Object3D();
   node.name = nodeId;
-  node.userData = metadata(nodeId, bendLineIndex, occurrence);
+  node.userData = metadata(nodeId, bendLineIndex, occurrence, part);
   return node;
 }
 
@@ -130,5 +137,36 @@ describe("toSignedDegrees", () => {
     expect(toSignedDegrees({ direction: "down", angle: 90 })).toBe(-90);
     expect(toSignedDegrees({ direction: "up", angle: 999 })).toBe(180);
     expect(toSignedDegrees({ direction: "down", angle: -10 })).toBe(0);
+  });
+});
+
+describe("toBendSelections", () => {
+  it("sends each chosen fold with its GLB identity and signed angle", () => {
+    const root = new THREE.Object3D();
+    root.add(son("son0", 0, 0, 0), son("son1", 2, 1, 1));
+
+    const selections = toBendSelections(findBendJoints(root), {
+      son0: { direction: "up", angle: 90 },
+      son1: { direction: "down", angle: 45 },
+    });
+
+    expect(selections).toEqual([
+      { part: 0, bendLineIndex: 0, occurrence: 0, angle: 90 },
+      { part: 1, bendLineIndex: 2, occurrence: 1, angle: -45 },
+    ]);
+  });
+
+  it("omits folds left at zero or without a control value", () => {
+    const root = new THREE.Object3D();
+    root.add(son("son0", 0, 0), son("son1", 1, 0));
+    const joints = findBendJoints(root);
+
+    expect(toBendSelections(joints, {})).toEqual([]);
+    expect(
+      toBendSelections(joints, {
+        son0: { direction: "up", angle: 0 },
+        son1: { direction: "down", angle: 0 },
+      }),
+    ).toEqual([]);
   });
 });
